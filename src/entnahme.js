@@ -44,3 +44,26 @@ export function chooseBills(amount, bills) {
   });
   return chosen;
 }
+
+// Plant die ganze Entnahme (Scheine, dann Kleingeld). Ein 50-€-Schein bleibt in
+// der Kasse, solange dadurch nicht mehr Geld übrig bleibt, das nicht passend
+// entnommen werden kann.
+export function planWithdrawal(amount, bills, kleingeld) {
+  const plan = (usableBills) => {
+    const chosen = chooseBills(amount, usableBills);
+    const billTotal = usableBills.reduce((sum, { key, val }) => sum + chosen[key] * val, 0);
+    const coins = toCents(Math.min(amount - billTotal, kleingeld));
+    return { chosen, coins, remaining: toCents(amount - billTotal - coins) };
+  };
+
+  const normal = plan(bills);
+  const keepingFifty = plan(bills.map((bill) => (
+      bill.val === 50 ? { ...bill, available: Math.max(0, bill.available - 1) } : bill
+  )));
+  return keepingFifty.remaining <= normal.remaining ? keepingFifty : normal;
+}
+
+// auf ganze Cent runden, damit keine Rundungsfehler übrig bleiben
+export function toCents(amount) {
+  return Math.round(amount * 100) / 100;
+}

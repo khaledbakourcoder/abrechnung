@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import './App.css'
-import { chooseBills } from './entnahme.js'
+import { planWithdrawal, toCents } from './entnahme.js'
 import { CiCalculator2 } from "react-icons/ci";
 import { GiFuelTank } from "react-icons/gi";
 
@@ -77,9 +77,6 @@ function App() {
       euro100: parseInt(inputs.euro100, 10) || 0,
     };
 
-    // auf ganze Cent runden, damit keine Rundungsfehler übrig bleiben
-    const toCents = (amount) => Math.round(amount * 100) / 100;
-
     const totalInCassa = toCents(
         counts.kleingeld +
         (counts.euro5 * values.euro5) +
@@ -92,7 +89,8 @@ function App() {
     const targetStock = 500;
     const amountToRemove = toCents(totalInCassa - targetStock);
 
-    let runningTotal = amountToRemove;
+    let remainingToRemove = 0;
+    let fiftiesLeft = counts.euro50;
     const breakdown = [];
 
     if (amountToRemove > 0) {
@@ -104,32 +102,34 @@ function App() {
         { key: 'euro5', val: 5, name: '5 €', img: images.euro5, isCoin: false },
       ];
 
-      const chosen = chooseBills(
+      const { chosen, coins, remaining } = planWithdrawal(
           amountToRemove,
-          denominations.map(({ key, val }) => ({ key, val, available: counts[key] }))
+          denominations.map(({ key, val }) => ({ key, val, available: counts[key] })),
+          counts.kleingeld
       );
 
       denominations.forEach(denom => {
         const billsToTake = chosen[denom.key];
-
         if (billsToTake > 0) {
           breakdown.push({ name: denom.name, count: `${billsToTake}x`, img: denom.img, isCoin: false });
-          runningTotal = toCents(runningTotal - billsToTake * denom.val);
         }
       });
 
-      if (runningTotal > 0 && counts.kleingeld > 0) {
-        const kleingeldToTake = Math.min(runningTotal, counts.kleingeld);
-        breakdown.push({ name: 'Kleingeld', count: formatEuro(kleingeldToTake), img: images.kleingeld, isCoin: true });
-        runningTotal = toCents(runningTotal - kleingeldToTake);
+      if (coins > 0) {
+        breakdown.push({ name: 'Kleingeld', count: formatEuro(coins), img: images.kleingeld, isCoin: true });
       }
+
+      remainingToRemove = remaining;
+      fiftiesLeft = counts.euro50 - chosen.euro50;
     }
 
     setResult({
       totalInCassa,
       amountToRemove,
       breakdown,
-      remainingToRemove: runningTotal
+      remainingToRemove,
+      hadFifties: counts.euro50 > 0,
+      fiftiesLeft
     });
   };
 
@@ -188,21 +188,16 @@ function App() {
 
           {result && !result.isEmpty && (
               <div className="results-box">
-                <div className="result-row">
-                  <span style={{ color: '#94a3b8' }}>Gezählter Kasseninhalt:</span>
-                  <span style={{ fontWeight: '600', color: '#fff' }}>{formatEuro(result.totalInCassa)}</span>
-                </div>
-
                 {result.amountToRemove > 0 ? (
                     <>
                       <div className="withdraw-total-box">
-                        <span className="withdraw-title">Entnahme gesamt:</span>
+                        <span className="withdraw-title">Rausnehmen</span>
                         <span className="withdraw-amount">{formatEuro(result.amountToRemove)}</span>
                       </div>
 
                       {result.breakdown.length > 0 && (
                         <>
-                          <h4 className="instruction-title">👉 Das musst du rausnehmen:</h4>
+                          <h4 className="instruction-title">So nimmst du es raus:</h4>
                           <ul className="instruction-list">
                             {result.breakdown.map((item, index) => (
                                 <li key={index} className="instruction-item">
@@ -225,6 +220,14 @@ function App() {
                             {formatEuro(result.remainingToRemove)} lassen sich mit den vorhandenen Scheinen und Münzen nicht passend entnehmen. Bitte Geld wechseln.
                           </div>
                       )}
+
+                      {result.hadFifties && (
+                          <p className="fifty-note">
+                            {result.fiftiesLeft > 0
+                                ? '✓ Mindestens ein 50-€-Schein bleibt in der Kasse.'
+                                : 'Alle 50-€-Scheine müssen raus, anders geht es nicht auf.'}
+                          </p>
+                      )}
                     </>
                 ) : result.amountToRemove === 0 ? (
                     <div className="status-perfect">
@@ -235,6 +238,26 @@ function App() {
                       Kassenminus! Es fehlen {formatEuro(500 - result.totalInCassa)} zu den 500,00 € Grundbestand.
                     </div>
                 )}
+
+                {/* Rechenweg: bewusst klein, damit er nicht mit der Entnahme verwechselt wird */}
+                <div className="calc-box">
+                  <div className="calc-row">
+                    <span>Vorher gezählt</span>
+                    <span>{formatEuro(result.totalInCassa)}</span>
+                  </div>
+                  {result.amountToRemove > 0 && (
+                      <>
+                        <div className="calc-row">
+                          <span>− Entnommen</span>
+                          <span>{formatEuro(toCents(result.amountToRemove - result.remainingToRemove))}</span>
+                        </div>
+                        <div className="calc-row calc-row-stays">
+                          <span>= Bleibt in der Kasse</span>
+                          <span>{formatEuro(toCents(result.totalInCassa - result.amountToRemove + result.remainingToRemove))}</span>
+                        </div>
+                      </>
+                  )}
+                </div>
               </div>
           )}
 

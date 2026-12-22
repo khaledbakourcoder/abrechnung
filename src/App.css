@@ -194,33 +194,58 @@
   border: 1px solid #33334d;
 }
 
-.result-row {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  font-size: 0.95rem;
-}
-
 .withdraw-total-box {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
-  padding: 12px;
-  background-color: rgba(239, 68, 68, 0.1);
-  border-radius: 8px;
-  border: 1px solid rgba(239, 68, 68, 0.2);
-  margin-bottom: 15px;
+  gap: 4px;
+  padding: 16px 12px;
+  background-color: #dc2626;
+  border-radius: 10px;
+  margin-bottom: 18px;
+  color: #fff;
 }
 
 .withdraw-title {
-  color: #f87171;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
 }
 
 .withdraw-amount {
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: #ef4444;
+  font-size: 2.2rem;
+  line-height: 1.1;
+  font-weight: 800;
+}
+
+.fifty-note {
+  margin: 12px 0 0 0;
+  font-size: 0.9rem;
+  color: #a0aec0;
+}
+
+/* Rechenweg unter der Entnahme */
+.calc-box {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px dashed #52527a;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.calc-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+  color: #a0aec0;
+}
+
+.calc-row-stays {
+  color: #34d399;
+  font-weight: 600;
 }
 
 .instruction-title {
@@ -302,6 +327,7 @@
 @media (max-width: 480px) {
   .app-container { padding: 10px; }
   .billing-card { padding: 20px 16px; }
+  .withdraw-amount { font-size: 1.8rem; }
   .results-box { padding: 14px 10px; }
   .instruction-item { padding: 10px; }
 }
