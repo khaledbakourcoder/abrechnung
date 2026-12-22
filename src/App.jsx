@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import './App.css'
+import { chooseBills } from './entnahme.js'
 import { CiCalculator2 } from "react-icons/ci";
 import { GiFuelTank } from "react-icons/gi";
 function App() {
@@ -42,10 +43,16 @@ function App() {
 
   const handleInputChange = (field, val) => {
     setInputs({ ...inputs, [field]: val });
+    setResult(null); // altes Ergebnis passt nicht mehr zu den Eingaben
   };
 
   const handleCalculate = (e) => {
     e.preventDefault();
+
+    if (Object.values(inputs).every((val) => val === '')) {
+      setResult({ isEmpty: true });
+      return;
+    }
 
     const counts = {
       kleingeld: parseFloat(inputs.kleingeld) || 0,
@@ -56,16 +63,20 @@ function App() {
       euro100: parseInt(inputs.euro100, 10) || 0,
     };
 
-    const totalInCassa =
+    // auf ganze Cent runden, damit keine Rundungsfehler übrig bleiben
+    const toCents = (amount) => Math.round(amount * 100) / 100;
+
+    const totalInCassa = toCents(
         counts.kleingeld +
         (counts.euro5 * values.euro5) +
         (counts.euro10 * values.euro10) +
         (counts.euro20 * values.euro20) +
         (counts.euro50 * values.euro50) +
-        (counts.euro100 * values.euro100);
+        (counts.euro100 * values.euro100)
+    );
 
     const targetStock = 500;
-    const amountToRemove = totalInCassa - targetStock;
+    const amountToRemove = toCents(totalInCassa - targetStock);
 
     let runningTotal = amountToRemove;
     const breakdown = [];
@@ -79,21 +90,24 @@ function App() {
         { key: 'euro5', val: 5, name: '5 €', img: images.euro5, isCoin: false },
       ];
 
+      const chosen = chooseBills(
+          amountToRemove,
+          denominations.map(({ key, val }) => ({ key, val, available: counts[key] }))
+      );
+
       denominations.forEach(denom => {
-        const availableBills = counts[denom.key];
-        const neededBills = Math.floor(runningTotal / denom.val);
-        const billsToTake = Math.min(neededBills, availableBills);
+        const billsToTake = chosen[denom.key];
 
         if (billsToTake > 0) {
           breakdown.push({ name: denom.name, count: `${billsToTake}x`, img: denom.img, isCoin: false });
-          runningTotal -= billsToTake * denom.val;
+          runningTotal = toCents(runningTotal - billsToTake * denom.val);
         }
       });
 
       if (runningTotal > 0 && counts.kleingeld > 0) {
         const kleingeldToTake = Math.min(runningTotal, counts.kleingeld);
         breakdown.push({ name: 'Kleingeld', count: `${kleingeldToTake.toFixed(2)} €`, img: images.kleingeld, isCoin: true });
-        runningTotal -= kleingeldToTake;
+        runningTotal = toCents(runningTotal - kleingeldToTake);
       }
     }
 
@@ -122,32 +136,32 @@ function App() {
 
             <div className="input-row row-kleingeld">
               <img src={images.kleingeld} alt="Kleingeld" className="coin-img" />
-              <input type="number" step="0.01" min="0" value={inputs.kleingeld} placeholder="0.00" onChange={(e) => handleInputChange('kleingeld', e.target.value)} className="currency-input" />
+              <input type="number" step="0.01" min="0" max="99999" value={inputs.kleingeld} placeholder="0.00" onChange={(e) => handleInputChange('kleingeld', e.target.value)} className="currency-input" />
             </div>
 
             <div className="input-row row-5euro">
               <img src={images.euro5} alt="5 Euro" className="bill-img" />
-              <input type="number" min="0" value={inputs.euro5} placeholder="0" onChange={(e) => handleInputChange('euro5', e.target.value)} className="currency-input" />
+              <input type="number" min="0" max="9999" value={inputs.euro5} placeholder="0" onChange={(e) => handleInputChange('euro5', e.target.value)} className="currency-input" />
             </div>
 
             <div className="input-row row-10euro">
               <img src={images.euro10} alt="10 Euro" className="bill-img" />
-              <input type="number" min="0" value={inputs.euro10} placeholder="0" onChange={(e) => handleInputChange('euro10', e.target.value)} className="currency-input" />
+              <input type="number" min="0" max="9999" value={inputs.euro10} placeholder="0" onChange={(e) => handleInputChange('euro10', e.target.value)} className="currency-input" />
             </div>
 
             <div className="input-row row-20euro">
               <img src={images.euro20} alt="20 Euro" className="bill-img" />
-              <input type="number" min="0" value={inputs.euro20} placeholder="0" onChange={(e) => handleInputChange('euro20', e.target.value)} className="currency-input" />
+              <input type="number" min="0" max="9999" value={inputs.euro20} placeholder="0" onChange={(e) => handleInputChange('euro20', e.target.value)} className="currency-input" />
             </div>
 
             <div className="input-row row-50euro">
               <img src={images.euro50} alt="50 Euro" className="bill-img" />
-              <input type="number" min="0" value={inputs.euro50} placeholder="0" onChange={(e) => handleInputChange('euro50', e.target.value)} className="currency-input" />
+              <input type="number" min="0" max="9999" value={inputs.euro50} placeholder="0" onChange={(e) => handleInputChange('euro50', e.target.value)} className="currency-input" />
             </div>
 
             <div className="input-row row-100euro">
               <img src={images.euro100} alt="100 Euro" className="bill-img" />
-              <input type="number" min="0" value={inputs.euro100} placeholder="0" onChange={(e) => handleInputChange('euro100', e.target.value)} className="currency-input" />
+              <input type="number" min="0" max="9999" value={inputs.euro100} placeholder="0" onChange={(e) => handleInputChange('euro100', e.target.value)} className="currency-input" />
             </div>
 
             <button type="submit" className="submit-btn">
@@ -156,7 +170,13 @@ function App() {
           </form>
 
           {/* RESULTS SECTION */}
-          {result && (
+          {result?.isEmpty && (
+              <div className="results-box">
+                <div className="status-minus">Bitte zuerst den Kasseninhalt eingeben.</div>
+              </div>
+          )}
+
+          {result && !result.isEmpty && (
               <div className="results-box">
                 <div className="result-row">
                   <span style={{ color: '#94a3b8' }}>Gezählter Kasseninhalt:</span>
@@ -170,21 +190,31 @@ function App() {
                         <span className="withdraw-amount">{result.amountToRemove.toFixed(2)} €</span>
                       </div>
 
-                      <h4 className="instruction-title">👉 Das musst du rausnehmen:</h4>
-                      <ul className="instruction-list">
-                        {result.breakdown.map((item, index) => (
-                            <li key={index} className="instruction-item">
-                              <div className="left-group">
-                                <img
-                                    src={item.img}
-                                    alt={item.name}
-                                    className={item.isCoin ? "result-coin-img" : "result-bill-img"}
-                                />
-                              </div>
-                              <span className="item-count">Nimm {item.count} raus</span>
-                            </li>
-                        ))}
-                      </ul>
+                      {result.breakdown.length > 0 && (
+                        <>
+                          <h4 className="instruction-title">👉 Das musst du rausnehmen:</h4>
+                          <ul className="instruction-list">
+                            {result.breakdown.map((item, index) => (
+                                <li key={index} className="instruction-item">
+                                  <div className="left-group">
+                                    <img
+                                        src={item.img}
+                                        alt={item.name}
+                                        className={item.isCoin ? "result-coin-img" : "result-bill-img"}
+                                    />
+                                  </div>
+                                  <span className="item-count">Nimm {item.count} raus</span>
+                                </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+
+                      {result.remainingToRemove > 0 && (
+                          <div className="status-minus status-rest">
+                            {result.remainingToRemove.toFixed(2)} € lassen sich mit den vorhandenen Scheinen und Münzen nicht passend entnehmen. Bitte Geld wechseln.
+                          </div>
+                      )}
                     </>
                 ) : result.amountToRemove === 0 ? (
                     <div className="status-perfect">

@@ -34,7 +34,8 @@
 /* Die Hauptkarte */
 .billing-card {
   width: 100%;
-  max-width: 500px;
+  max-width: 562px;
+  box-sizing: border-box;
   background-color: #1e1e2f;
   padding: 30px;
   border-radius: 16px;
@@ -89,6 +90,7 @@
 /* Für die Eingabezeilen oben */
 .coin-img, .bill-img {
   width: 140px;         /* Perfekte Breite für große, gut lesbare Scheine */
+  min-width: 0;         /* darf auf schmalen Displays schrumpfen */
   height: 80px;         /* Höherer Wert, damit die Scheine wachsen */
   object-fit: contain;
   border: none;
@@ -258,4 +260,16 @@
   color: #fbbf24;
   text-align: center;
   font-weight: 600;
+}
+
+.status-rest {
+  margin-top: 12px;
+}
+
+/* Handy: weniger Rand, damit alles in die Karte passt */
+@media (max-width: 480px) {
+  .app-container { padding: 10px; }
+  .billing-card { padding: 20px 16px; }
+  .results-box { padding: 14px 10px; }
+  .instruction-item { padding: 10px; }
 }
