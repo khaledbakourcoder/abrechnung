@@ -3,15 +3,22 @@ import './App.css'
 import { chooseBills } from './entnahme.js'
 import { CiCalculator2 } from "react-icons/ci";
 import { GiFuelTank } from "react-icons/gi";
+
+const euroFormat = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const formatEuro = (amount) => euroFormat.format(amount);
+const formatNumber = (n) => n.toLocaleString('de-DE');
+
+const emptyInputs = {
+  kleingeld: '',
+  euro5: '',
+  euro10: '',
+  euro20: '',
+  euro50: '',
+  euro100: '',
+};
+
 function App() {
-  const [inputs, setInputs] = useState({
-    kleingeld: '',
-    euro5: '',
-    euro10: '',
-    euro20: '',
-    euro50: '',
-    euro100: '',
-  });
+  const [inputs, setInputs] = useState(emptyInputs);
   const [outputs,setOutputs]= useState({
     kleingeld: '',
     euro5: '',
@@ -22,6 +29,7 @@ function App() {
   });
 
   const [result, setResult] = useState(null);
+  const [resetCount, setResetCount] = useState(0);
 
   const values = {
     kleingeld: 1,
@@ -44,6 +52,12 @@ function App() {
   const handleInputChange = (field, val) => {
     setInputs({ ...inputs, [field]: val });
     setResult(null); // altes Ergebnis passt nicht mehr zu den Eingaben
+  };
+
+  const handleReset = () => {
+    setInputs(emptyInputs);
+    setResult(null);
+    setResetCount(resetCount + 1); // Felder neu aufbauen, damit auch ungültiger Text verschwindet
   };
 
   const handleCalculate = (e) => {
@@ -106,7 +120,7 @@ function App() {
 
       if (runningTotal > 0 && counts.kleingeld > 0) {
         const kleingeldToTake = Math.min(runningTotal, counts.kleingeld);
-        breakdown.push({ name: 'Kleingeld', count: `${kleingeldToTake.toFixed(2)} €`, img: images.kleingeld, isCoin: true });
+        breakdown.push({ name: 'Kleingeld', count: formatEuro(kleingeldToTake), img: images.kleingeld, isCoin: true });
         runningTotal = toCents(runningTotal - kleingeldToTake);
       }
     }
@@ -118,6 +132,8 @@ function App() {
       remainingToRemove: runningTotal
     });
   };
+
+  const billRows = ['euro5', 'euro10', 'euro20', 'euro50', 'euro100'];
 
   return (
       <div className="app-container">
@@ -134,38 +150,32 @@ function App() {
           {/* INPUT FORM */}
           <form onSubmit={handleCalculate} className="billing-form">
 
-            <div className="input-row row-kleingeld">
+            <div key={`kleingeld-${resetCount}`} className="input-row row-kleingeld">
               <img src={images.kleingeld} alt="Kleingeld" className="coin-img" />
-              <input type="number" step="0.01" min="0" max="99999" value={inputs.kleingeld} placeholder="0.00" onChange={(e) => handleInputChange('kleingeld', e.target.value)} className="currency-input" />
+              <input type="number" step="0.01" min="0" max="99999" value={inputs.kleingeld} placeholder="0,00" onChange={(e) => handleInputChange('kleingeld', e.target.value)} className="currency-input" />
             </div>
 
-            <div className="input-row row-5euro">
-              <img src={images.euro5} alt="5 Euro" className="bill-img" />
-              <input type="number" min="0" max="9999" value={inputs.euro5} placeholder="0" onChange={(e) => handleInputChange('euro5', e.target.value)} className="currency-input" />
-            </div>
-
-            <div className="input-row row-10euro">
-              <img src={images.euro10} alt="10 Euro" className="bill-img" />
-              <input type="number" min="0" max="9999" value={inputs.euro10} placeholder="0" onChange={(e) => handleInputChange('euro10', e.target.value)} className="currency-input" />
-            </div>
-
-            <div className="input-row row-20euro">
-              <img src={images.euro20} alt="20 Euro" className="bill-img" />
-              <input type="number" min="0" max="9999" value={inputs.euro20} placeholder="0" onChange={(e) => handleInputChange('euro20', e.target.value)} className="currency-input" />
-            </div>
-
-            <div className="input-row row-50euro">
-              <img src={images.euro50} alt="50 Euro" className="bill-img" />
-              <input type="number" min="0" max="9999" value={inputs.euro50} placeholder="0" onChange={(e) => handleInputChange('euro50', e.target.value)} className="currency-input" />
-            </div>
-
-            <div className="input-row row-100euro">
-              <img src={images.euro100} alt="100 Euro" className="bill-img" />
-              <input type="number" min="0" max="9999" value={inputs.euro100} placeholder="0" onChange={(e) => handleInputChange('euro100', e.target.value)} className="currency-input" />
-            </div>
+            {billRows.map((key) => {
+              const val = values[key];
+              const count = Number(inputs[key]);
+              return (
+                  <div key={`${key}-${resetCount}`} className={`input-row row-${val}euro`}>
+                    <img src={images[key]} alt={`${val} Euro`} className="bill-img" />
+                    <div className="input-group">
+                      <input type="number" min="0" max="9999" value={inputs[key]} placeholder="0" onChange={(e) => handleInputChange(key, e.target.value)} className="currency-input" />
+                      <span className="subtotal">
+                        {Number.isInteger(count) && count > 0 && `${formatNumber(count)} × ${val} € = ${formatNumber(count * val)} €`}
+                      </span>
+                    </div>
+                  </div>
+              );
+            })}
 
             <button type="submit" className="submit-btn">
               Abrechnung erstellen <CiCalculator2 className={"calc--icon"}/>
+            </button>
+            <button type="button" onClick={handleReset} className="reset-btn">
+              Zurücksetzen
             </button>
           </form>
 
@@ -180,14 +190,14 @@ function App() {
               <div className="results-box">
                 <div className="result-row">
                   <span style={{ color: '#94a3b8' }}>Gezählter Kasseninhalt:</span>
-                  <span style={{ fontWeight: '600', color: '#fff' }}>{result.totalInCassa.toFixed(2)} €</span>
+                  <span style={{ fontWeight: '600', color: '#fff' }}>{formatEuro(result.totalInCassa)}</span>
                 </div>
 
                 {result.amountToRemove > 0 ? (
                     <>
                       <div className="withdraw-total-box">
-                        <span className="withdraw-title">Entnahmegesamt:</span>
-                        <span className="withdraw-amount">{result.amountToRemove.toFixed(2)} €</span>
+                        <span className="withdraw-title">Entnahme gesamt:</span>
+                        <span className="withdraw-amount">{formatEuro(result.amountToRemove)}</span>
                       </div>
 
                       {result.breakdown.length > 0 && (
@@ -212,7 +222,7 @@ function App() {
 
                       {result.remainingToRemove > 0 && (
                           <div className="status-minus status-rest">
-                            {result.remainingToRemove.toFixed(2)} € lassen sich mit den vorhandenen Scheinen und Münzen nicht passend entnehmen. Bitte Geld wechseln.
+                            {formatEuro(result.remainingToRemove)} lassen sich mit den vorhandenen Scheinen und Münzen nicht passend entnehmen. Bitte Geld wechseln.
                           </div>
                       )}
                     </>
@@ -222,7 +232,7 @@ function App() {
                     </div>
                 ) : (
                     <div className="status-minus">
-                      Kassenminus! Es fehlen {(500 - result.totalInCassa).toFixed(2)} € zu den 500 € Grundbestand.
+                      Kassenminus! Es fehlen {formatEuro(500 - result.totalInCassa)} zu den 500,00 € Grundbestand.
                     </div>
                 )}
               </div>
